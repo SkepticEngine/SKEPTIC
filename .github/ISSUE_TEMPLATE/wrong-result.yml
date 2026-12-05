@@ -1,0 +1,42 @@
+name: Wrong or misleading result
+description: A report shows something that does not match the evidence
+title: "[Result] "
+labels: ["wrong result"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Token address or report link
+      placeholder: Solana contract address, or a useskeptic.com link
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Where did you see it?
+      options:
+        - Discover
+        - Investigate
+        - Dev DNA
+        - Shadow Holders
+        - Verify
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What does SKEPTIC show?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should it show, and how do you know?
+      description: A link to a transaction, account or page helps most.
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When did you see it?
+      placeholder: Date and time, with time zone
