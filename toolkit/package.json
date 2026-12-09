@@ -1,0 +1,15 @@
+{
+  "name": "@skeptic/toolkit",
+  "version": "0.1.0",
+  "description": "Address checks, token link parsing and the list of issuer and bridged tokens that SKEPTIC uses. No dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.ts",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}
