@@ -1,0 +1,26 @@
+name: toolkit
+
+on:
+  push:
+    branches: [main]
+    paths: ["toolkit/**", ".github/workflows/toolkit.yml"]
+  pull_request:
+    paths: ["toolkit/**", ".github/workflows/toolkit.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Run tests
+        working-directory: toolkit
+        run: node --test "test/*.test.ts"
+      - name: Try the checker
+        working-directory: toolkit
+        run: node bin/check.ts 0xdAC17F958D2ee523a2206206994597C13D831ec7

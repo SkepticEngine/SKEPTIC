@@ -15,16 +15,16 @@
 
 ![SKEPTIC home](assets/home.jpg)
 
-SKEPTIC is a research platform for Solana tokens. Paste a contract address and see who controls the token, who holds it, who created it, and whether the product behind it can be found. Findings link to the transaction, account or page they came from, so you can check them yourself.
+SKEPTIC is a research platform for crypto tokens on Solana and seven EVM chains: Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium. Paste a contract address, a DexScreener link or the project's website and see who controls the token, who holds it, who created it, and whether the product behind it can be found. Findings link to the transaction, account or page they came from, so you can check them yourself.
 
-> **This repository holds documentation only.** The application's source code is private. Use this repository to learn how SKEPTIC works and to report wrong results.
+> **This repository holds documentation and the open [toolkit](toolkit/).** The risk engine and the application are private. Use this repository to learn how SKEPTIC works, check addresses yourself and report wrong results.
 
 ## What it does
 
 | Tool | Question it answers | Details |
 |---|---|---|
 | **Discover** | Which new tokens are worth a closer look? | [docs/discover.md](docs/discover.md) |
-| **Investigate** | What can this token do to its holders, and who is behind it? | [docs/investigate.md](docs/investigate.md) |
+| **Investigate** | What can this token do to its holders, and who is behind it? | [docs/investigate.md](docs/investigate.md), [EVM chains](docs/evm-chains.md) |
 | **Verify** (Proof of Utility) | Does the product behind the token exist? | [docs/verify.md](docs/verify.md) |
 | **Watchlist** and **Case Files** | How do I keep track of what I found? | Sign in with a wallet to save tokens and reports |
 
@@ -33,7 +33,7 @@ SKEPTIC is a research platform for Solana tokens. Paste a contract address and s
 ## Try it
 
 1. Open [useskeptic.com](https://useskeptic.com) and choose **Investigate**.
-2. Paste a Solana token contract address.
+2. Paste a token contract address, a DexScreener or explorer link, or the project's website.
 3. Read the findings and open the evidence behind them.
 
 The free tier includes 3 basic scans per day and 1 utility check per month. Neither needs a wallet or an account.
@@ -46,6 +46,15 @@ The free tier includes 3 basic scans per day and 1 utility check per month. Neit
 - **Missing data is shown as missing.** A check that could not run is marked as such, never filled with a guess.
 
 Read [Risk levels](docs/risk-levels.md) and [Limitations](docs/limitations.md) before you rely on a report.
+
+## Toolkit
+
+[toolkit/](toolkit/) is open source (MIT) and has no dependencies. It checks Solana and EVM addresses, including EIP-55 checksums. It reads the chain and address out of DexScreener and explorer links. It also lists the stablecoins and bridged tokens whose minting powers exist by design.
+
+```sh
+cd toolkit
+node bin/check.ts 0xdAC17F958D2ee523a2206206994597C13D831ec7
+```
 
 ## Your wallet
 

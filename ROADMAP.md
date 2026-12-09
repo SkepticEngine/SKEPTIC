@@ -9,6 +9,9 @@ Dates are development targets and depend on technical readiness. The current ver
 | Website and Solana wallet sign-in | Available |
 | Discover and Utility Discovery | Available |
 | Investigate | Available |
+| Investigate on Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium | Available |
+| Investigate from a website, X or Telegram link | Available |
+| Open toolkit (address and link checks) | Available |
 | Dev DNA and Shadow Holders | Available, basic version |
 | Verify (Proof of Utility) | Available |
 | Watchlist and Case Files | Available after sign-in |
@@ -25,4 +28,4 @@ Dates are development targets and depend on technical readiness. The current ver
 - **March 2027, Deception Detection:** Clone Hunter, impersonation indicators, Shill Detector beta
 - **April 2027, Market Risk Tools:** Exit Simulator, liquidity impact, slippage scenarios
 - **May 2027, Advanced Discovery:** Alpha Intelligence, narrative intelligence, personalized discovery
-- **June 2027, Intelligence Network:** Telegram alerts, API access, multi-chain preparation
+- **June 2027, Intelligence Network:** Telegram alerts, API access, more chains

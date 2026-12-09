@@ -27,6 +27,12 @@ SKEPTIC shows what can be observed at the moment of a scan. Know these limits be
 
 - **Reports age.** Prices, holders and permissions can change minutes after a scan. Check when the report was made.
 - **Data comes from third parties,** including Solana RPC providers, DexScreener and GitHub. Their mistakes and outages can reach a report.
-- **Only Solana is supported.**
+- **Supported chains:** Solana, Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium. Coverage of EVM chains differs per chain; see [Investigate on EVM chains](evm-chains.md#limits).
+
+## Finding a token from a link
+
+- **A website is read as plain HTML,** like in Verify. An address that only appears after scripts run is not seen.
+- **A profile match is not proof.** A token whose DexScreener profile lists a website was set up by whoever controls that profile.
+- **A name match is weaker still,** and is labelled as such.
 
 SKEPTIC is a research tool, not financial advice.
