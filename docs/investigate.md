@@ -1,6 +1,17 @@
 # Investigate
 
-Paste a Solana token contract address and SKEPTIC builds a report from live on-chain and market data, usually in a few seconds.
+Paste a token and SKEPTIC builds a report from live on-chain and market data, usually in a few seconds. This page describes Solana. For Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium, see [Investigate on EVM chains](evm-chains.md).
+
+## What you can paste
+
+| Input | What happens |
+|---|---|
+| A contract address | The report opens directly |
+| A DexScreener or block explorer link | The token is read from the link. A link to a pool is resolved to its token |
+| The project's website | The page is read only to find the token's contract address. This is not a [Verify](verify.md) check |
+| The project's X or Telegram link | Tokens that list that account are looked up |
+
+When a website shows no contract address, SKEPTIC looks for tokens whose DexScreener profile lists that website. A token that only shares the site's name is marked as such, because a matching name does not prove the token belongs to the project. When several tokens are found, you choose which one to investigate.
 
 ## What is checked
 
