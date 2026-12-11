@@ -24,7 +24,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - name: Safe fetching and website input
+      - name: Safe fetching (no DNS rebinding)
         run: npm test
       - name: Live Test reply checks
         run: |

@@ -16,6 +16,7 @@ export const TOKEN = {
 };
 
 export const NAV_LINKS = [
+  { href: "/docs", label: "Docs" },
   { href: "/tools", label: "Tools" },
   { href: "/access", label: "Access" },
   { href: "/tokenomics", label: "Tokenomics" },

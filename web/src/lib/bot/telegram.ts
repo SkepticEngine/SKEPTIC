@@ -1,7 +1,8 @@
 /**
  * The Telegram bot's decisions (@AskSkepticBot): which messages to answer, and with what.
  *
- * In a private chat a bare CA or a pump.fun / DexScreener link is enough. In groups only
+ * In a private chat a bare CA is enough (Investigate takes a contract address only, never a
+ * link), and a project website gets a Run Verify button. In groups only
  * /scan and /verify are answered, so normal chat is never interrupted. /verify runs a
  * Proof of Utility check (./verify) in the background and answers twice: "Checking…",
  * then the result. Replies use HTML with every
@@ -17,9 +18,7 @@ import { evmCandidates, hasEvmInput } from "./find-evm";
 import { findMints, type Post, type ResolvePair } from "./find-mint";
 import { DISCLAIMER, factLine, LEVEL_DOT, scanParts, scoreBar, SEVERITY_DOT, unreadLine } from "./reply";
 import { riskScore } from "../investigate/score";
-import type { SiteToken } from "../investigate/from-website";
 import type { UtilityInput } from "../utility/types";
-import { type FindSite, isStrong, NAME_ONLY, otherChainSentence, sourceLine, tokenButton } from "./site";
 import { CHECKING, findVerifyTarget, linkKinds, offerHtml, QUEUED, VERIFY_FAILED, VERIFY_OFF, verifyHtml, verifyText, type AddressKind, type Verifier } from "./verify";
 
 export const SITE = "https://www.useskeptic.com";
@@ -71,18 +70,8 @@ export type Request =
   | { kind: "verify"; post: Post; parent: Post | null }
   /** /verify with nothing to verify */
   | { kind: "verify_usage" }
-  /** a project website (no CA): look for its token first, Verify when there is none */
+  /** a project website (no CA): Investigate takes a CA only, so it goes to Verify */
   | { kind: "site"; post: Post };
-
-/** The post with a project website and no CA or token page, if there is one. */
-function siteOnly(post: Post, parent: Post | null): Post | null {
-  const own = linkKinds(post);
-  if (own.token) return null;
-  if (own.site) return post;
-  if (post.text.trim() || !parent) return null;
-  const k = linkKinds(parent);
-  return !k.token && k.site ? parent : null;
-}
 
 /**
  * What a message asks for, or null when the bot should stay quiet. `evm`: EVM addresses and
@@ -105,9 +94,8 @@ export function readRequest(m: TgMessage, botUsername: string, evm = false): Req
     const rest = { ...post, text: text.slice(command![0].length) };
     const has = rest.text.trim() || rest.urls.length || parent;
     if (name === "verify") return has ? { kind: "verify", post: rest, parent } : { kind: "verify_usage" };
-    if (!has) return { kind: "usage" };
-    const site = evmIn(rest) || evmIn(parent) ? null : siteOnly(rest, parent);
-    return site ? { kind: "site", post: site } : { kind: "scan", post: rest, parent };
+    // /scan takes a CA only: a link or website gets the "send the CA" answer
+    return has ? { kind: "scan", post: rest, parent } : { kind: "usage" };
   }
   if (command) return isPrivate ? { kind: "help" } : null;
 
@@ -121,7 +109,7 @@ export function readRequest(m: TgMessage, botUsername: string, evm = false): Req
     if (kinds.site) return { kind: "site", post: rest };
     return parent ? { kind: "scan", post: rest, parent } : { kind: "help" };
   }
-  // private chat: a CA or a token page is Investigate; a project website is looked up first
+  // private chat: a CA (or a token page, which gets "send the CA") is Investigate; a project website gets Verify
   const kinds = linkKinds(post);
   if (!kinds.token && kinds.site && !evmIn(post)) return { kind: "site", post };
   return { kind: "scan", post, parent };
@@ -321,8 +309,8 @@ export const scanHtml = (r: AnyReport): string => scanCard(r).html;
 export const HELP = [
   "<b>SKEPTIC</b> checks a Solana token on-chain: who controls it, who holds it, its liquidity and its developer.",
   "",
-  "<b>In this chat:</b> send a token's contract address (CA), or a pump.fun or DexScreener link. Send a project website or GitHub link to get a <b>Run Verify</b> button.",
-  "<b>In groups:</b> <code>/scan &lt;CA&gt;</code>, <code>/verify &lt;link&gt;</code>, or <code>@AskSkepticBot</code> with a CA or a link. Replying <code>/scan</code> or <code>/verify</code> to a message works too.",
+  "<b>In this chat:</b> send a token's contract address (CA). Links are not read for a token check. Send a project website or GitHub link to get a <b>Run Verify</b> button.",
+  "<b>In groups:</b> <code>/scan &lt;CA&gt;</code>, <code>/verify &lt;link&gt;</code>, or <code>@AskSkepticBot</code> with a CA. Replying <code>/scan</code> or <code>/verify</code> to a message works too.",
   "",
   "<b>Verify</b> (Proof of Utility): <code>/verify &lt;website, GitHub repo, CA or program id&gt;</code> looks for public evidence that a product exists and is used. It takes 1–3 minutes.",
   "",
@@ -332,21 +320,13 @@ export const HELP = [
 
 /** HELP while EVM chains are on. */
 export const HELP_EVM = HELP.replace("checks a Solana token on-chain", `checks a token on Solana, ${evmChainNames()} on-chain`).replace(
-  "or a pump.fun or DexScreener link.",
-  `or a pump.fun or DexScreener link, or a token page on ${EVM_CHAIN_IDS.map((c) => EVM_CHAINS[c].explorer.name).join(", ")}.`,
+  "send a token's contract address (CA).",
+  "send a token's contract address (CA): a Solana CA or a 0x address.",
 );
 export const PICK_CHAIN = (n: number) => `This address is a token on ${n} chains. Pick one:`;
 export const NOT_LISTED = `DexScreener lists no pool for this address on ${evmChainNames()}. Pick the chain to check it anyway:`;
 export const notEvmToken = (chain: EvmChainId) => `No token contract at that address on ${EVM_CHAINS[chain].name}. Send the token's contract address (CA).`;
 
-export const pickToken = (host: string, n: number) =>
-  `${n} tokens found on <b>${escapeHtml(host)}</b>. Pick the one to check:`;
-/** Only tokens sharing the site's name were found (no CA on the page, no profile listing it). */
-export const nameOnly = (host: string, tokens: SiteToken[]) =>
-  [
-    `No CA found on <b>${escapeHtml(host)}</b>. Solana token${tokens.length === 1 ? "" : "s"} with the same name: ${tokens.map((t) => escapeHtml(tokenButton(t))).join(", ")}.`,
-    escapeHtml(NAME_ONLY),
-  ].join("\n");
 const targetLabel = (i: UtilityInput) => i.url ?? i.github ?? i.mint ?? i.programId ?? "";
 export const EXPIRED = "This button expired. Send the link again.";
 export const NOT_YOURS = "Only the person who sent the link can run this Verify.";
@@ -354,7 +334,7 @@ export const VERIFY_USAGE =
   "Send <code>/verify &lt;website, GitHub repo, CA or program id&gt;</code>, or reply <code>/verify</code> to a message that has one.";
 export const NO_TARGET = "Nothing to verify found. Send a website, a GitHub repository, a token CA or a program id.";
 export const USAGE = "Send <code>/scan &lt;CA&gt;</code>, or reply <code>/scan</code> to a message that has the token's contract address.";
-export const NO_CA = "No Solana contract address (CA) found. Send the CA, or a pump.fun or DexScreener link.";
+export const NO_CA = "No token contract address (CA) found. Send the CA itself: links are not read for a token check.";
 export const NOT_A_TOKEN = "That address is not a Solana token. Send the token's contract address (CA).";
 export const UNAVAILABLE = "Solana data could not be read right now, so there is no result. Please try again in a few minutes.";
 export const SLOW_DOWN = "Too many checks in this chat right now. Please wait a minute.";
@@ -381,8 +361,6 @@ export type TgDeps = {
   answerPress(callbackId: string, text?: string, alert?: boolean): Promise<void>;
   /** Removes the buttons under a message the bot sent. */
   clearButtons(m: TgMessage): Promise<void>;
-  /** Looks for a project website's token (Investigate from a website). Without it a website goes to Verify. */
-  findSite?: FindSite;
   verify?: {
     verifier: Verifier;
     addressKind: AddressKind;
@@ -467,7 +445,7 @@ export function createTelegramBot(deps: TgDeps) {
     const evm = await answerEvm(m, req, userId);
     if (evm) return evm;
     let tries = 0;
-    for await (const mint of findMints(req, deps.resolvePair)) {
+    for (const mint of findMints(req)) {
       if (++tries > MAX_TRIES) break;
       const use = await deps.quota.use(userId, mint);
       if (!use.allowed) return { html: limitReached(use.limit) };
@@ -521,11 +499,10 @@ export function createTelegramBot(deps: TgDeps) {
     pending.add(done);
   }
 
-  /* ---------- buttons: "Run Verify", or one per token found on a site ---------- */
+  /* ---------- buttons: "Run Verify", or one per chain ---------- */
 
   type Offer = { userId: number; m: TgMessage; at: number } & (
     | { kind: "verify"; input: UtilityInput }
-    | { kind: "tokens"; host: string; input: UtilityInput; tokens: SiteToken[] }
     | { kind: "chains"; options: { chain: EvmChainId; address: string }[] }
   );
   const offers = new Map<string, Offer>();
@@ -554,60 +531,13 @@ export function createTelegramBot(deps: TgDeps) {
     await deps.send(m, b.html, [[b.button]]);
   }
 
-  /** Investigate a token found on a site, saying where its CA came from; in a private chat also offer Verify for the site. */
-  async function investigateFound(m: TgMessage, userId: number, host: string, token: SiteToken, input: UtilityInput): Promise<void> {
-    let reply: Reply;
-    try {
-      reply = await scanMint(token.mint, String(userId));
-    } catch {
-      reply = { html: UNAVAILABLE };
-    }
-    const html = `${escapeHtml(sourceLine(host, token))}\n\n${reply.html}`;
-    const b = m.chat.type === "private" ? await verifyButton(m, input) : null;
-    const rows = [...(reply.buttons ?? []), ...(b ? [[b.button]] : [])];
-    await deps.send(m, b ? `${html}\n\n${b.html}` : html, rows.length ? rows : undefined, reply.photo ?? undefined);
-    if (reply.fresh) await deps.record(reply.fresh);
-  }
-
-  /** A project website: its token if the site shows one (or a choice of them), else Verify. */
+  /** A project website (no CA): Investigate takes a CA only, so the site goes to Verify. */
   async function site(m: TgMessage, req: Extract<Request, { kind: "site" }>): Promise<void> {
     const input = await findVerifyTarget({ post: req.post, parent: null }, { resolvePair: deps.resolvePair, addressKind: async () => "mint" });
     if (!input) return deps.send(m, NO_CA);
-    const lookup = input.url && deps.findSite ? await deps.findSite(input.url).catch(() => null) : null;
-    const strong = lookup?.ok ? lookup.tokens.filter(isStrong) : [];
-    if (lookup?.ok && strong.length === 1) return investigateFound(m, m.from!.id, lookup.host, strong[0], input);
-    if (lookup?.ok) {
-      // only the name matches: never checked on its own, the sender picks (or runs Verify)
-      const weak = !strong.length;
-      const tokens = weak ? lookup.tokens : strong;
-      const rows = tokenRows(keep({ kind: "tokens", userId: m.from!.id, m, at: now(), host: lookup.host, input, tokens }), tokens);
-      let html = weak ? nameOnly(lookup.host, tokens) : pickToken(lookup.host, tokens.length);
-      if (weak) {
-        const b = await verifyButton(m, input);
-        if (b) {
-          html += `\n\n${b.html}`;
-          rows.push([b.button]);
-        }
-      }
-      return deps.send(m, html, rows);
-    }
-    // no Solana token for the site, or it could not be read: Verify the product instead
-    const other = otherChainSentence(lookup);
-    if (m.chat.type === "private") {
-      if (!other) return offerVerify(m, input);
-      const b = await verifyButton(m, input);
-      return b ? deps.send(m, `${escapeHtml(other)}\n\n${b.html}`, [[b.button]]) : deps.send(m, `${escapeHtml(other)}\n\n${VERIFY_OFF}`);
-    }
-    if (other) await deps.send(m, escapeHtml(other));
+    if (m.chat.type === "private") return offerVerify(m, input);
     if (!deps.verify || (await deps.verify.off())) return deps.send(m, VERIFY_OFF);
     await start(m, input);
-  }
-
-  function tokenRows(id: string, tokens: SiteToken[]): Button[][] {
-    const buttons = tokens.map((t, i) => ({ text: tokenButton(t), callback_data: `t:${id}:${i}` }));
-    const rows: Button[][] = [];
-    for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
-    return rows;
   }
 
   async function press(cb: TgCallback): Promise<void> {
@@ -616,7 +546,6 @@ export function createTelegramBot(deps: TgDeps) {
     if (
       !o ||
       now() - o.at > OFFER_MS ||
-      (kind === "t" && o.kind !== "tokens") ||
       (kind === "v" && o.kind !== "verify") ||
       (kind === "c" && o.kind !== "chains") ||
       (o.kind === "chains" && kind !== "c")
@@ -642,14 +571,6 @@ export function createTelegramBot(deps: TgDeps) {
       await deps.send(o.m, reply.html, reply.buttons, reply.photo ?? undefined);
       if (reply.fresh) await deps.record(reply.fresh);
       return;
-    }
-    if (o.kind === "tokens") {
-      const token = o.tokens[Number(index)];
-      if (!token) return deps.answerPress(cb.id, EXPIRED, true);
-      offers.delete(id);
-      await deps.answerPress(cb.id, `Checking ${tokenButton(token)}`);
-      if (cb.message) await deps.clearButtons(cb.message).catch(() => {});
-      return investigateFound(o.m, o.userId, o.host, token, o.input);
     }
     offers.delete(id);
     await deps.answerPress(cb.id, "Starting Verify");

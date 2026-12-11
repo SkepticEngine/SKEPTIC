@@ -17,7 +17,8 @@ import { reportLabel, targetKey } from "../utility/storage";
 import { InputError, parseInput } from "../utility/input";
 import type { UtilityInput, UtilityReport } from "../utility/types";
 import { utilityView, type Tile } from "../utility/view";
-import { findMints, isTokenLink, type Post, type ResolvePair } from "./find-mint";
+import { evmLink } from "../chains";
+import { isTokenLink, mintInLink, type Post, type ResolvePair } from "./find-mint";
 import { cleanSymbol, DISCLAIMER, MAX_LENGTH, xLength } from "./reply";
 
 /* ---------------- settings ---------------- */
@@ -85,15 +86,19 @@ function urlsIn(post: Post): string[] {
   });
 }
 
+/** A token's page (pump.fun, DexScreener, Birdeye, a block explorer…), not a product website. */
+const isTokenPage = (u: string) => isTokenLink(u) || evmLink(u) !== null;
+
 /**
- * What a message points at, for routing: `token` (a CA, or a token page such as
- * pump.fun, DexScreener or any link with an address in it) goes to Investigate; `site`
- * (a project website or GitHub repository) can go to Verify.
+ * What a message points at, for routing: `token` (a CA, or a token page such as pump.fun,
+ * DexScreener or a block explorer) goes to Investigate, which takes the CA only and asks
+ * for it when there is just a link; `site` (a project website or GitHub repository) can go
+ * to Verify.
  */
 export function linkKinds(post: Post): { token: boolean; site: boolean } {
   const urls = urlsIn(post);
   const addresses = (post.text.replace(HTTP_URL, " ").replace(BARE_DOMAIN, " ").match(ADDRESS) ?? []).filter(isSolanaAddress);
-  return { token: addresses.length > 0 || urls.some(isTokenLink), site: urls.some((u) => !isTokenLink(u)) };
+  return { token: addresses.length > 0 || urls.some(isTokenPage), site: urls.some((u) => !isTokenPage(u)) };
 }
 
 /**
@@ -108,7 +113,8 @@ export async function findVerifyTarget(
   for (const p of parent ? [post, parent] : [post]) {
     for (const url of urlsIn(p)) {
       // a token page on pump.fun or DexScreener: verify the token
-      for await (const mint of findMints({ post: { ...p, text: "", urls: [url] }, parent: null }, deps.resolvePair)) return { mint };
+      const mint = await mintInLink(url, deps.resolvePair);
+      if (mint) return { mint };
       try {
         return parseInput({ url });
       } catch (e) {

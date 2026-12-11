@@ -145,16 +145,16 @@ export function formatScan(r: AnyReport, opts: { link?: string; extra?: string[]
   return done(build(false, [], 0));
 }
 
-export const NO_CA = "No Solana contract address (CA) found in this post. Tag me again with the CA, or with a Pump or DexScreener link.";
+export const NO_CA = "No Solana contract address (CA) found in this post. Tag me again with the CA itself: links are not read for a token check.";
 
 export const NOT_A_TOKEN = "That address is not a Solana token. Tag me again with the token's contract address (CA).";
 
 /** NO_CA while EVM chains are on. */
-export const NO_CA_EVM = "No token contract address (CA) found in this post. Tag me again with a Solana or 0x CA, or a Pump, DexScreener or block explorer link.";
+export const NO_CA_EVM = "No token contract address (CA) found in this post. Tag me again with a Solana or 0x CA itself: links are not read for a token check.";
 
 /** A 0x address DexScreener lists on no supported chain: X has no buttons to ask which one. */
 export const notListedEvm = () =>
-  `No pool found for that 0x address on ${evmChainNames()}. Tag me again with its DexScreener or block explorer link so the chain is known.`;
+  `No pool found for that 0x address on ${evmChainNames()}, so its chain is not known. Check it on the SKEPTIC website, where you can pick the chain.`;
 
 /** The address is also a token on other chains: the one with the most liquidity was checked. */
 export const alsoListedLine = (chains: string[]) => `Same address also listed on ${chains.join(", ")}`;

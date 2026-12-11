@@ -9,7 +9,7 @@
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "tsx --test scripts/test-safe-fetch.mts scripts/test-site-input.mts",
+    "test": "tsx --test scripts/test-safe-fetch.mts",
     "test:livetest": "tsx scripts/test-livetest.mts"
   },
   "dependencies": {

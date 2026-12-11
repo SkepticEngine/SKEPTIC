@@ -17,7 +17,6 @@ type Rule = { limit: number; windowSec: number; what: string };
 
 export const RULES = {
   investigate: { limit: 30, windowSec: 600, what: "investigations" },
-  "site-lookup": { limit: 20, windowSec: 600, what: "website lookups" },
   chart: { limit: 60, windowSec: 600, what: "price chart loads" },
   "dev-dna": { limit: 30, windowSec: 600, what: "DEV DNA lookups" },
   "shadow-holders": { limit: 30, windowSec: 600, what: "holder analyses" },

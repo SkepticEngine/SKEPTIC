@@ -14,7 +14,6 @@ import { alsoListedLine, formatScan, limitReached, NO_CA, NO_CA_EVM, NOT_A_TOKEN
 import type { BotStore, ReplyKind } from "./store";
 import type { MentionsFrom, XAccount } from "./x-client";
 import { findVerifyTarget, formatVerify, linkKinds, verifyText, type AddressKind, type Verifier } from "./verify";
-import { type FindSite, isStrong, otherChainSentence, othersLine, sourceLine } from "./site";
 import { XError, XPauseError } from "./x-error";
 
 /** Addresses tried per mention: some may be wallets, and each try reads Solana. */
@@ -43,9 +42,7 @@ export type BotDeps = {
   log(message: string): void;
   /** True once the process was asked to stop: finish the current mention, start no other. */
   stopped?(): boolean;
-  /** Looks for a project website's token (Investigate from a website). */
-  findSite?: FindSite;
-  /** "verify" mentions, and websites without a token, run Proof of Utility; without this they are read as a token scan. */
+  /** "verify" mentions, and project websites without a CA, run Proof of Utility; without this they are read as a token scan. */
   verify?: { verifier: Verifier; addressKind: AddressKind; off(): Promise<boolean> };
   /** EVM chains (Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain, Elysium); answered only while on() says so. */
   evm?: { on(): Promise<boolean>; resolve(input: string): Promise<Resolved | null> };
@@ -103,8 +100,7 @@ export function createBot(deps: BotDeps) {
 
   async function hasToken(m: Mention, evmOn: boolean): Promise<boolean> {
     if (evmOn && hasEvmInput(m.post)) return true;
-    for await (const mint of findMints({ post: m.post, parent: null }, deps.resolvePair)) if (mint) return true;
-    return false;
+    return findMints({ post: m.post, parent: null }).length > 0;
   }
 
   /** What to say, or null to stay silent. Throws when the data could not be read. */
@@ -117,16 +113,11 @@ export function createBot(deps: BotDeps) {
     const today = midnightUtc();
     if ((await store.countReplies({ since: today, authorId })) >= MAX_PER_PERSON) return null;
 
-    // "verify" goes straight to Verify; a website is first searched for its token
+    // "verify" goes straight to Verify. Investigate takes a CA only, so a project website
+    // with no CA is a Verify too (a token page link is not a website: it gets "send the CA")
     if (deps.verify && asksVerify(m.post.text)) return verifyAnswer(m, deps.verify, today);
-    // an EVM token page (a Basescan link, say) is a token, not a project website
     const evmIn = evmOn && (hasEvmInput(m.post) || (!!m.parent && hasEvmInput(m.parent)));
-    const site = evmIn ? null : siteOnly(m);
-    if (site) {
-      const found = await fromSite(m, site, today);
-      if (!found || !("lead" in found)) return found;
-      if (deps.verify) return verifyAnswer(m, deps.verify, today, found.lead);
-    }
+    if (deps.verify && !evmIn && siteOnly(m)) return verifyAnswer(m, deps.verify, today);
 
     if (evmIn) {
       const a = await evmAnswer(m, today);
@@ -134,7 +125,7 @@ export function createBot(deps: BotDeps) {
     }
 
     let tries = 0;
-    for await (const mint of findMints(m, deps.resolvePair)) {
+    for (const mint of findMints(m)) {
       if (++tries > MAX_TRIES) break;
       const a = await scanOne(m, mint, today);
       if (a !== undefined) return a;
@@ -143,7 +134,7 @@ export function createBot(deps: BotDeps) {
   }
 
   /**
-   * EVM addresses and token links in the mention, then in the post it answers. X has no
+   * EVM contract addresses in the mention, then in the post it answers. X has no
    * buttons to ask which chain, so an address listed on several chains is checked on the one
    * with the most DexScreener liquidity, and the reply names the others. Undefined when no
    * input is an EVM token (the Solana search runs next).
@@ -190,45 +181,25 @@ export function createBot(deps: BotDeps) {
     }
   }
 
-  /**
-   * The token a project website shows (the first, if several), found on the page or through
-   * a DexScreener profile listing the site. A token that only shares the site's name is not
-   * checked. Without a token: { lead } for the Verify (a note about a token on another chain).
-   */
-  async function fromSite(m: Mention, site: Post, today: Date): Promise<Answer | null | { lead: string[] }> {
-    const none = { lead: [] as string[] };
-    if (!deps.findSite) return none;
-    const input = await findVerifyTarget({ post: site, parent: null }, { resolvePair: deps.resolvePair, addressKind: async () => "mint" });
-    if (!input?.url) return none;
-    const lookup = await deps.findSite(input.url).catch(() => null);
-    const other = otherChainSentence(lookup);
-    if (!lookup?.ok) return { lead: other ? [other] : [] };
-    const tokens = lookup.tokens.filter(isStrong);
-    if (!tokens.length) return none;
-    const extra = [sourceLine("that website", tokens[0]), ...(tokens.length > 1 ? [othersLine(tokens.length - 1)] : [])];
-    return (await scanOne(m, tokens[0].mint, today, extra)) ?? none;
-  }
-
   /** Verify runs inline: mentions are answered one at a time, so one run at most. */
-  async function verifyAnswer(m: Mention, v: NonNullable<BotDeps["verify"]>, today: Date, lead: string[] = []): Promise<Answer | null> {
-    const said = (text: string) => [...lead, text].join("\n");
-    if (await v.off()) return { kind: "unavailable", text: said(X_VERIFY_OFF), mint: null };
+  async function verifyAnswer(m: Mention, v: NonNullable<BotDeps["verify"]>, today: Date): Promise<Answer | null> {
+    if (await v.off()) return { kind: "unavailable", text: X_VERIFY_OFF, mint: null };
     const input = await findVerifyTarget(m, { resolvePair: deps.resolvePair, addressKind: v.addressKind });
-    if (!input) return { kind: "no_ca", text: said(NO_VERIFY_TARGET), mint: null };
+    if (!input) return { kind: "no_ca", text: NO_VERIFY_TARGET, mint: null };
     const o = await v.verifier.request({ userKey: `x:${m.post.authorId}`, input });
     if (o.kind === "limit" || o.kind === "busy") {
       const kind = o.kind === "limit" ? "verify_limit" : "verify_busy";
       // said once a day per person; after that the bot stays quiet
       if (await store.countReplies({ since: today, authorId: m.post.authorId, kind })) return null;
-      return { kind, text: said(verifyText(o, SITE_WORDS)), mint: input.mint ?? null };
+      return { kind, text: verifyText(o, SITE_WORDS), mint: input.mint ?? null };
     }
     let report;
     try {
       report = o.kind === "reused" ? o.report : await o.result;
     } catch {
-      return { kind: "unavailable", text: said(VERIFY_UNAVAILABLE), mint: null };
+      return { kind: "unavailable", text: VERIFY_UNAVAILABLE, mint: null };
     }
-    return { kind: "verify", text: formatVerify(report, lead), mint: input.mint ?? null };
+    return { kind: "verify", text: formatVerify(report), mint: input.mint ?? null };
   }
 
   async function send(m: Mention, a: Answer): Promise<void> {

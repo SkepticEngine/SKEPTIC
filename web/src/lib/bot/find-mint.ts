@@ -1,13 +1,12 @@
 /**
  * Finds the Solana contract address (CA) a post is about.
  *
- * Order: addresses written in the mention, addresses in the post it replies to (or
- * quotes), then token-page links in those two posts (pump.fun, DexScreener, Birdeye,
- * Solscan, GMGN, Jupiter…). Plain text and links
- * only, so a Telegram bot can use it too.
+ * Investigate takes a CA only: addresses written in the mention, then in the post it
+ * replies to (or quotes). Token-page links (pump.fun, DexScreener, Birdeye, Solscan, GMGN,
+ * Jupiter…) are not read for Investigate; Verify still reads its token from one
+ * (`mintInLink`). Plain text and links only, so a Telegram bot can use it too.
  */
 import { isSolanaAddress } from "../investigate/address";
-import { addressInLink } from "../investigate/from-website";
 
 export type Post = {
   id: string;
@@ -24,12 +23,36 @@ export type Mention = { post: Post; parent: Post | null };
 export type ResolvePair = (pair: string) => Promise<string | null>;
 
 // A DexScreener link holds a pair address, which must not be mistaken for a token: links
-// are taken out of the text first and read on their own.
+// are taken out of the text first.
 const URL_IN_TEXT = /(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}\/\S*/gi;
 const ADDRESS = /(?<![A-Za-z0-9])[1-9A-HJ-NP-Za-km-z]{32,44}(?![A-Za-z0-9])/g;
 
 function addressesIn(post: Post): string[] {
   return (post.text.replace(URL_IN_TEXT, " ").match(ADDRESS) ?? []).filter(isSolanaAddress);
+}
+
+/** Possible token addresses written in the mention, then in the post it answers: best first, without repeats. */
+export function findMints({ post, parent }: Mention): string[] {
+  return [...new Set((parent ? [post, parent] : [post]).flatMap(addressesIn))];
+}
+
+const bareHost = (h: string) => h.toLowerCase().replace(/^www\./, "");
+
+/** An address read from a token page link on Birdeye, Solscan, GMGN, Jupiter, Raydium or Photon. */
+function addressInLink(u: URL): string | null {
+  const h = bareHost(u.hostname);
+  const path = u.pathname;
+  const pick = (s: string | null | undefined) => (s && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s) ? s : null);
+  const seg = (re: RegExp) => pick(path.match(re)?.[1]);
+  return (
+    (h === "birdeye.so" && seg(/^\/(?:token|solana\/token)\/([^/?#]+)/)) ||
+    (h === "solscan.io" && seg(/^\/token\/([^/?#]+)/)) ||
+    (h === "gmgn.ai" && seg(/^\/sol\/token\/(?:[^_/]+_)?([^/?#]+)/)) ||
+    (h === "jup.ag" && (seg(/^\/(?:tokens|swap\/[^/-]+-)\/?([^/?#]+)/) || pick(u.searchParams.get("buy")) || pick(u.searchParams.get("outputMint")))) ||
+    (h === "raydium.io" && pick(u.searchParams.get("outputMint") ?? u.searchParams.get("outputCurrency"))) ||
+    (h.endsWith("photon-sol.tinyastro.io") && seg(/\/lp\/([^/?#]+)/)) ||
+    null
+  );
 }
 
 type TokenLink = { mint: string } | { pair: string };
@@ -41,7 +64,7 @@ function tokenLink(raw: string): TokenLink | null {
   } catch {
     return null;
   }
-  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const host = bareHost(url.hostname);
   const path = url.pathname.split("/").filter(Boolean);
   if (host === "pump.fun") {
     const mint = path[0] === "coin" ? path[1] : path[0];
@@ -51,38 +74,21 @@ function tokenLink(raw: string): TokenLink | null {
   if (host === "dexscreener.com" && path[0]?.toLowerCase() === "solana" && /^[A-Za-z0-9]{32,44}$/.test(path[1] ?? "")) {
     return { pair: path[1] };
   }
-  if (host === "pump.fun" || host === "dexscreener.com") return null;
-  // other token pages: Birdeye, Solscan, GMGN, Jupiter, Raydium, Photon (shared with Investigate from a website)
-  const hit = addressInLink(url.toString());
-  return hit && isSolanaAddress(hit.address) ? { mint: hit.address } : null;
+  if (host === "dexscreener.com") return null;
+  const hit = addressInLink(url);
+  return hit && isSolanaAddress(hit) ? { mint: hit } : null;
 }
 
 /** True when the link is a token's page (pump.fun, DexScreener, Birdeye, Jupiter swap…). */
 export const isTokenLink = (raw: string) => tokenLink(raw) !== null;
 
-function linksIn(post: Post): TokenLink[] {
-  return [...post.urls, ...(post.text.match(URL_IN_TEXT) ?? [])].map(tokenLink).filter((l): l is TokenLink => l !== null);
-}
-
-/**
- * Possible token addresses, best first and without repeats. Lazy: a link is only looked
- * up when nothing before it turned out to be a token (an address can also be a wallet).
- */
-export async function* findMints({ post, parent }: Mention, resolvePair: ResolvePair): AsyncGenerator<string> {
-  const seen = new Set<string>();
-  const posts = parent ? [post, parent] : [post];
-  for (const mint of posts.flatMap(addressesIn)) {
-    if (!seen.has(mint)) yield mint;
-    seen.add(mint);
-  }
-  for (const link of posts.flatMap(linksIn)) {
-    let mint: string | null;
-    if ("mint" in link) mint = link.mint;
-    // DexScreener also opens dexscreener.com/solana/<token address>
-    else mint = (await resolvePair(link.pair)) ?? (isSolanaAddress(link.pair) ? link.pair : null);
-    if (mint && !seen.has(mint)) yield mint;
-    if (mint) seen.add(mint);
-  }
+/** The token a token-page link shows (for Verify), or null when the link is not one. */
+export async function mintInLink(raw: string, resolvePair: ResolvePair): Promise<string | null> {
+  const link = tokenLink(raw);
+  if (!link) return null;
+  if ("mint" in link) return link.mint;
+  // DexScreener also opens dexscreener.com/solana/<token address>
+  return (await resolvePair(link.pair)) ?? (isSolanaAddress(link.pair) ? link.pair : null);
 }
 
 /** Assets that tokens are paired against: in a pair with one, the token is the other side. */
