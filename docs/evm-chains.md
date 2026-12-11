@@ -12,7 +12,7 @@ Besides Solana, Investigate reads tokens on seven EVM chains:
 | Robinhood Chain | ETH | ERC-20 |
 | Elysium | HYPE | ERC-20 |
 
-Paste a `0x…` address, a DexScreener link or a block explorer link. The same address can exist on several chains as different contracts. When it does, SKEPTIC asks which chain you mean instead of guessing.
+Paste the token's `0x…` contract address. Links are not accepted. The same address can exist on several chains as different contracts. When it does, SKEPTIC asks which chain you mean instead of guessing.
 
 ## What is checked
 

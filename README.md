@@ -15,7 +15,7 @@
 
 ![SKEPTIC home](assets/home.jpg)
 
-SKEPTIC is a research platform for crypto tokens on Solana and seven EVM chains: Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium. Paste a contract address, a DexScreener link or the project's website and see who controls the token, who holds it, who created it, and whether the product behind it can be found. Findings link to the transaction, account or page they came from, so you can check them yourself.
+SKEPTIC is a research platform for crypto tokens on Solana and seven EVM chains: Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium. Paste a token's contract address and see who controls the token, who holds it, who created it, and whether the product behind it can be found. Findings link to the transaction, account or page they came from, so you can check them yourself.
 
 > **This repository holds the documentation, the [web application](web/) source and the open [toolkit](toolkit/).** Only the risk engine (how findings and the risk score are drawn from the data), Dev DNA and Shadow Holders analysis stay private. Use this repository to learn how SKEPTIC works, read how data is collected and reports are presented, check addresses yourself and report wrong results.
 
@@ -33,7 +33,7 @@ SKEPTIC is a research platform for crypto tokens on Solana and seven EVM chains:
 ## Try it
 
 1. Open [useskeptic.com](https://useskeptic.com) and choose **Investigate**.
-2. Paste a token contract address, a DexScreener or explorer link, or the project's website.
+2. Paste the token's contract address. Links and websites are not accepted here; Verify takes a project's website.
 3. Read the findings and open the evidence behind them.
 
 The free tier includes 3 basic scans per day and 1 utility check per month. Neither needs a wallet or an account.

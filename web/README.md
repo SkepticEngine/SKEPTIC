@@ -4,10 +4,10 @@ The source of [useskeptic.com](https://useskeptic.com): pages, API routes and se
 
 | Folder | What is in it |
 |---|---|
-| `src/app/` | Pages: Home, Discover, Investigate (Solana and EVM), Verify, Watchlist, Case Files, Membership, and the info pages |
+| `src/app/` | Pages: Home, Discover, Investigate (Solana and EVM), Verify, Watchlist, Case Files, Membership, Docs, and the info pages |
 | `src/app/api/` | The API routes behind those pages |
 | `src/components/` | The interface: the Investigate report, Verify cards, the Discover feed, saved items, sign-in, plans and credits, the prologue |
-| `src/lib/investigate/` | Data readers for Investigate: Solana RPC, mint and metadata accounts, holders, DexScreener and GeckoTerminal markets, pump.fun curves, deployer, website-to-token lookup, and the EVM sources (security services, Blockscout, public nodes, buy and sell simulation) |
+| `src/lib/investigate/` | Data readers for Investigate: Solana RPC, mint and metadata accounts, holders, DexScreener and GeckoTerminal markets, pump.fun curves, deployer, and the EVM sources (security services, Blockscout, public nodes, buy and sell simulation) |
 | `src/lib/utility/` | Verify (Proof of Utility): website, GitHub and on-chain checks, the Live Test sandbox, and `http.ts`, the fetcher that refuses private addresses and connects only to the address it checked |
 | `src/lib/auth/` | Sign-In With Solana: signed nonces, ed25519 signature check, HMAC session tokens |
 | `src/lib/payments/`, `credits/`, `usage/`, `access/` | Credit packages paid in USDC (credited only after the transfer is read back on-chain), the credit ledger and the daily allowances |
@@ -31,7 +31,7 @@ So this folder does not build or run on its own. It is published so you can read
 ```sh
 cd web
 npm ci
-npm test               # safe fetching (no DNS rebinding) and reading a token from a website link
+npm test               # safe fetching (no DNS rebinding)
 npm run test:livetest  # the Live Test reply checks, against local fake chat pages (needs: npx playwright install chromium)
 ```
 

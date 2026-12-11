@@ -6,12 +6,11 @@ Paste a token and SKEPTIC builds a report from live on-chain and market data, us
 
 | Input | What happens |
 |---|---|
-| A contract address | The report opens directly |
-| A DexScreener or block explorer link | The token is read from the link. A link to a pool is resolved to its token |
-| The project's website | The page is read only to find the token's contract address. This is not a [Verify](verify.md) check |
-| The project's X or Telegram link | Tokens that list that account are looked up |
+| A Solana contract address | The report opens directly |
+| A `0x…` contract address | The chain is looked up. See [EVM chains](evm-chains.md) |
+| A link or a website | Not accepted. Paste the token's contract address itself |
 
-When a website shows no contract address, SKEPTIC looks for tokens whose DexScreener profile lists that website. A token that only shares the site's name is marked as such, because a matching name does not prove the token belongs to the project. When several tokens are found, you choose which one to investigate.
+To check the product behind a project's website, use [Verify](verify.md).
 
 ## What is checked
 

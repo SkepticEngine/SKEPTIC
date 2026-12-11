@@ -10,7 +10,6 @@ Dates are development targets and depend on technical readiness. The current ver
 | Discover and Utility Discovery | Available |
 | Investigate | Available |
 | Investigate on Base, BNB Chain, Ethereum, Polygon, PulseChain, Robinhood Chain and Elysium | Available |
-| Investigate from a website, X or Telegram link | Available |
 | Open toolkit (address and link checks) | Available |
 | Dev DNA and Shadow Holders | Available, basic version |
 | Verify (Proof of Utility) | Available |
