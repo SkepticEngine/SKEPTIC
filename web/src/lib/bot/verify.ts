@@ -16,7 +16,7 @@ import { isSolanaAddress } from "../investigate/address";
 import { reportLabel, targetKey } from "../utility/storage";
 import { InputError, parseInput } from "../utility/input";
 import type { UtilityInput, UtilityReport } from "../utility/types";
-import { utilityView, type Tile } from "../utility/view";
+import { utilityView, type Tile, type Tone } from "../utility/view";
 import { evmLink } from "../chains";
 import { isTokenLink, mintInLink, type Post, type ResolvePair } from "./find-mint";
 import { cleanSymbol, DISCLAIMER, MAX_LENGTH, xLength } from "./reply";
@@ -271,9 +271,14 @@ export type Verifier = ReturnType<typeof createVerifier>;
 /** Tiles with something to say first: found or conflicting, then missing, then nothing published. */
 function keyTiles(report: UtilityReport, n: number): Tile[] {
   const { tiles } = utilityView(report);
+  // on the bots, a project with no public repository is a red flag, not just "nothing to check"
+  const github: Tile = tiles.github.tone === "none" ? { ...tiles.github, tone: "bad" } : tiles.github;
   const order = { ok: 0, bad: 0, warn: 1, none: 2 } as const;
-  return [tiles.website, tiles.product, tiles.github, tiles.usage].sort((a, b) => order[a.tone] - order[b.tone]).slice(0, n);
+  return [tiles.website, tiles.product, github, tiles.usage].sort((a, b) => order[a.tone] - order[b.tone]).slice(0, n);
 }
+
+/** The web report's tile colours as the bots' dots: found, missing or unclear, conflicting, nothing published. */
+export const TONE_DOT: Record<Tone, string> = { ok: "🟢", warn: "🟡", bad: "🔴", none: "⚪" };
 
 const tileLine = (t: Tile) => `${t.label}: ${t.value} (${t.detail.charAt(0).toLowerCase()}${t.detail.slice(1)})`;
 
@@ -288,7 +293,7 @@ export function verifyHtml(report: UtilityReport): string {
     escapeHtml(reportLabel(report)),
     escapeHtml(verdict.headline),
     "",
-    ...keyTiles(report, 3).map((t) => `• ${escapeHtml(tileLine(t))}`),
+    ...keyTiles(report, 4).map((t) => `${TONE_DOT[t.tone]} ${escapeHtml(tileLine(t))}`),
     "",
     `<a href="${escapeHtml(verifyUrl(report.id))}">Full report on SKEPTIC</a>`,
     `<i>${DISCLAIMER}</i>`,
@@ -304,8 +309,8 @@ export function formatVerify(report: UtilityReport, lead: string[] = []): string
   const { verdict } = utilityView(report);
   const symbol = cleanSymbol(report.sources?.token?.symbol ?? null);
   const head = [...lead, `Verify${symbol ? ` $${symbol}` : ""}: ${report.classification.label}`, verdict.headline];
-  for (let n = 3; ; n--) {
-    const text = [...head, ...keyTiles(report, n).map((t) => `• ${t.label}: ${t.value}`), DISCLAIMER].join("\n");
+  for (let n = 4; ; n--) {
+    const text = [...head, ...keyTiles(report, n).map((t) => `${TONE_DOT[t.tone]} ${t.label}: ${t.value}`), DISCLAIMER].join("\n");
     if (xLength(text) <= MAX_LENGTH || n === 0) return text;
   }
 }
